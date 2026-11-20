@@ -37,57 +37,27 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode('utf-8'), hashed.encode('utf-8'))
 
 
+# ---------- Страницы авторизации / главная ----------
+
 @app.get("/")
 async def home(request: Request, error: str = None, login: str = None):
-    return templates.TemplateResponse("index.html", {"request": request, "error": error, "login": login})
+    return templates.TemplateResponse(
+        request, "index.html", {"error": error, "login": login}
+    )
 
 
 @app.get("/reg")
 async def show_registration(request: Request, error: str = None, login: str = None):
-    return templates.TemplateResponse("reg.html", {"request": request, "error": error, "login": login})
+    return templates.TemplateResponse(
+        request, "reg.html", {"error": error, "login": login}
+    )
 
 
 @app.post("/reg")
 async def show_registration_post(request: Request, error: str = None, login: str = None):
-    return templates.TemplateResponse("reg.html", {"request": request, "error": error, "login": login})
-
-
-@app.get("/file_maneger", response_class=HTMLResponse)
-async def file_maneger(request: Request, db: Session = Depends(get_db)):
-    user_id = request.session.get('user_id')
-    if not user_id:
-        return RedirectResponse(url="/", status_code=303)
-    user = db.query(UserAccount).filter(UserAccount.id == user_id).first()
-    if not user:
-        request.session.clear()
-        return RedirectResponse(url="/", status_code=303)
-    return templates.TemplateResponse("file_maneger.html", {"request": request, "kingdoms": user.kingdoms})
-
-
-@app.get("/profile", response_class=HTMLResponse)
-async def profile(request: Request, db: Session = Depends(get_db)):
-    user_id = request.session.get('user_id')
-    if not user_id:
-        return RedirectResponse(url="/", status_code=303)
-    user = db.query(UserAccount).filter(UserAccount.id == user_id).first()
-    if not user:
-        request.session.clear()
-        return RedirectResponse(url="/", status_code=303)
-    kingdoms = user.kingdoms
-    best = max(kingdoms, key=lambda k: (k.level or 0, k.gold or 0)) if kingdoms else None
-    return templates.TemplateResponse("profile.html", {
-        "request": request,
-        "username": user.username,
-        "total_kingdoms": len(kingdoms),
-        "best_kingdom": best,
-        "last_login": user.last_login.strftime("%Y-%m-%d %H:%M:%S") if user.last_login else "Никогда"
-    })
-
-
-@app.get("/logout")
-async def logout(request: Request):
-    request.session.clear()
-    return RedirectResponse(url="/", status_code=303)
+    return templates.TemplateResponse(
+        request, "reg.html", {"error": error, "login": login}
+    )
 
 
 @app.post("/login")
@@ -119,6 +89,53 @@ async def file_reg(request: Request, Login: str = Form(None), password: str = Fo
     return RedirectResponse(url="/file_maneger", status_code=303)
 
 
+@app.get("/logout")
+async def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(url="/", status_code=303)
+
+
+# ---------- Файловый менеджер / профиль ----------
+
+@app.get("/file_maneger", response_class=HTMLResponse)
+async def file_maneger(request: Request, db: Session = Depends(get_db)):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return RedirectResponse(url="/", status_code=303)
+    user = db.query(UserAccount).filter(UserAccount.id == user_id).first()
+    if not user:
+        request.session.clear()
+        return RedirectResponse(url="/", status_code=303)
+    return templates.TemplateResponse(
+        request, "file_maneger.html", {"kingdoms": user.kingdoms}
+    )
+
+
+@app.get("/profile", response_class=HTMLResponse)
+async def profile(request: Request, db: Session = Depends(get_db)):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return RedirectResponse(url="/", status_code=303)
+    user = db.query(UserAccount).filter(UserAccount.id == user_id).first()
+    if not user:
+        request.session.clear()
+        return RedirectResponse(url="/", status_code=303)
+    kingdoms = user.kingdoms
+    best = max(kingdoms, key=lambda k: (k.level or 0, k.gold or 0)) if kingdoms else None
+    return templates.TemplateResponse(
+        request,
+        "profile.html",
+        {
+            "username": user.username,
+            "total_kingdoms": len(kingdoms),
+            "best_kingdom": best,
+            "last_login": user.last_login.strftime("%Y-%m-%d %H:%M:%S") if user.last_login else "Никогда",
+        },
+    )
+
+
+# ---------- Королевство ----------
+
 @app.get("/kingdom", response_class=HTMLResponse)
 async def kingdom_page(request: Request, kingdom_id: int = None, db: Session = Depends(get_db)):
     user_id = request.session.get('user_id')
@@ -142,7 +159,9 @@ async def kingdom_page(request: Request, kingdom_id: int = None, db: Session = D
                 'requests': [{'kingdomName': r.kingdomName, 'object': r.object, 'count': r.count} for r in
                              kingdom.requests]
             }
-    return templates.TemplateResponse("kingdom.html", {"request": request, "kingdom": kingdom_data})
+    return templates.TemplateResponse(
+        request, "kingdom.html", {"kingdom": kingdom_data}
+    )
 
 
 @app.post("/kingdom/save")
@@ -221,6 +240,8 @@ async def delete_kingdom(kingdom_id: int, request: Request, db: Session = Depend
     return {"status": "ok"}
 
 
+# ---------- Склад ----------
+
 @app.get("/warehouse", response_class=HTMLResponse)
 async def warehouse_page(request: Request, kingdom_id: int, db: Session = Depends(get_db)):
     user_id = request.session.get('user_id')
@@ -240,7 +261,9 @@ async def warehouse_page(request: Request, kingdom_id: int, db: Session = Depend
             'storage_type': item.storage_type
         } for item in kingdom.warehouse_items]
     }
-    return templates.TemplateResponse("warehouse.html", {"request": request, "kingdom": kingdom_data})
+    return templates.TemplateResponse(
+        request, "warehouse.html", {"kingdom": kingdom_data}
+    )
 
 
 @app.post("/warehouse/save")
@@ -551,12 +574,15 @@ async def technology_page(request: Request, kingdom_id: int, db: Session = Depen
     for tree in TECH_TREES:
         statuses[tree] = get_tech_status(kingdom, tree, db)
 
-    return templates.TemplateResponse("technology.html", {
-        "request": request,
-        "kingdom": kingdom,
-        "tech_trees": TECH_TREES,
-        "statuses": statuses
-    })
+    return templates.TemplateResponse(
+        request,
+        "technology.html",
+        {
+            "kingdom": kingdom,
+            "tech_trees": TECH_TREES,
+            "statuses": statuses,
+        },
+    )
 
 
 @app.post("/technology/learn")
