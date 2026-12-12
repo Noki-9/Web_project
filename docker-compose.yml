@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      SQL_DATABASE_URL: sqlite:////app/data/database.db
+    volumes:
+      - web_database:/app/data
+    restart: unless-stopped
+
+volumes:
+  web_database:
